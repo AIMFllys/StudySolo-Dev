@@ -12,7 +12,9 @@ import {
 } from '@/services/auth-credentials.service';
 import { login } from '@/services/auth.service';
 import { AuthShell } from '@/features/auth/components';
-import { LogIn } from 'lucide-react';
+import { LogIn, ArrowRightLeft } from 'lucide-react';
+
+const ACCOUNT_URL = process.env.NEXT_PUBLIC_ACCOUNT_URL || 'https://account.1037solo.com';
 
 export function LoginForm() {
   const router = useRouter();
@@ -91,6 +93,26 @@ export function LoginForm() {
         </>
       }
     >
+      <div className="flex flex-col gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            const redirect = encodeURIComponent(window.location.origin + next);
+            window.location.href = `${ACCOUNT_URL}/login?redirect=${redirect}`;
+          }}
+          className="group relative h-11 w-full bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-700 transition-all shadow-sm flex items-center justify-center gap-2"
+        >
+          <ArrowRightLeft className="w-4 h-4" />
+          使用 1037Solo 统一账号登录
+        </button>
+
+        <div className="relative flex items-center gap-3">
+          <div className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
+          <span className="text-xs text-slate-400 dark:text-slate-500">或使用本站账号</span>
+          <div className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
+        </div>
+      </div>
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <label htmlFor="login-email" className="text-sm font-medium text-slate-700 dark:text-slate-300">
