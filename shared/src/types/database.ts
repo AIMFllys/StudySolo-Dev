@@ -8,6 +8,44 @@
 export type TierType = 'free' | 'pro' | 'pro_plus' | 'ultra';
 export type BillingChannel = 'native' | 'proxy' | 'tool_service';
 export type RoutingPolicy = 'native_first' | 'proxy_first' | 'capability_fixed';
+export type AccountRole = 'user' | 'student' | 'creator' | 'admin' | 'super_admin';
+export type RegisteredFrom =
+  | 'account'
+  | 'studysolo'
+  | 'platform'
+  | 'platform-home'
+  | 'platform-chat'
+  | 'landingpage'
+  | 'introduce';
+
+export type AccountClientId =
+  | 'account'
+  | 'platform-home'
+  | 'platform-chat'
+  | 'studysolo-web'
+  | 'studysolo-backend'
+  | 'studysolo-agent-code-review'
+  | 'studysolo-agent-deep-research'
+  | 'studysolo-agent-news'
+  | 'studysolo-agent-study-tutor'
+  | 'studysolo-agent-visual-site'
+  | 'landingpage'
+  | 'introduce';
+
+export const ACCOUNT_CLIENT_IDS = {
+  ACCOUNT: 'account',
+  PLATFORM_HOME: 'platform-home',
+  PLATFORM_CHAT: 'platform-chat',
+  STUDYSOLO_WEB: 'studysolo-web',
+  STUDYSOLO_BACKEND: 'studysolo-backend',
+  STUDYSOLO_AGENT_CODE_REVIEW: 'studysolo-agent-code-review',
+  STUDYSOLO_AGENT_DEEP_RESEARCH: 'studysolo-agent-deep-research',
+  STUDYSOLO_AGENT_NEWS: 'studysolo-agent-news',
+  STUDYSOLO_AGENT_STUDY_TUTOR: 'studysolo-agent-study-tutor',
+  STUDYSOLO_AGENT_VISUAL_SITE: 'studysolo-agent-visual-site',
+  LANDINGPAGE: 'landingpage',
+  INTRODUCE: 'introduce',
+} as const;
 
 export interface UserProfile {
   id: string;
@@ -20,7 +58,11 @@ export interface UserProfile {
   student_verified_at: string | null;
   storage_used_bytes: number;
   preferred_currency: 'CNY' | 'USD';
-  registered_from: 'studysolo' | 'platform';
+  registered_from: RegisteredFrom;
+  account_role: AccountRole;
+  email_verified_at: string | null;
+  last_account_login_at: string | null;
+  legacy_provider: 'platform' | null;
   created_at: string;
   updated_at: string;
   last_login: string | null;
@@ -139,8 +181,105 @@ export interface AuthRateLimitEvent {
   id: string;
   bucket: string;
   event_type: string;
+  identifier: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
   expires_at: string;
   created_at: string;
+}
+
+export interface AccountJwtClaims {
+  iss: string;
+  aud: string | string[];
+  sub: string;
+  sid: string;
+  jti: string;
+  exp: number;
+  iat: number;
+  nbf?: number;
+  email: string;
+  role: AccountRole;
+  tier: TierType;
+  registered_from: RegisteredFrom;
+  client_id: AccountClientId | string;
+  scope?: string;
+}
+
+export interface AccountOAuthClient {
+  id: string;
+  client_id: AccountClientId | string;
+  client_secret_hash: string | null;
+  name: string;
+  app_origin: string | null;
+  redirect_uris: string[];
+  post_logout_redirect_uris: string[];
+  allowed_scopes: string[];
+  allowed_audiences: string[];
+  pkce_required: boolean;
+  is_confidential: boolean;
+  is_first_party: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AccountAuthorizationCode {
+  id: string;
+  code_hash: string;
+  client_id: AccountClientId | string;
+  user_id: string;
+  session_id: string | null;
+  redirect_uri: string;
+  scopes: string[];
+  code_challenge: string;
+  code_challenge_method: 'S256';
+  nonce: string | null;
+  state_hash: string | null;
+  expires_at: string;
+  used_at: string | null;
+  created_at: string;
+}
+
+export interface AccountUserSession {
+  sid: string;
+  user_id: string;
+  client_id: AccountClientId | string | null;
+  refresh_token_hash: string;
+  current_access_jti: string;
+  scopes: string[];
+  audience: string[];
+  ip_address: string | null;
+  user_agent: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  last_seen_at: string;
+  created_at: string;
+}
+
+export interface AccountLegacyAccountLink {
+  id: string;
+  legacy_provider: 'platform';
+  legacy_user_id: string;
+  supabase_user_id: string;
+  email: string;
+  password_verified_at: string | null;
+  migrated_at: string;
+  last_verified_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AccountJwkKey {
+  kid: string;
+  alg: 'RS256';
+  public_jwk: Record<string, unknown>;
+  encrypted_private_key: string | null;
+  status: 'active' | 'retiring' | 'revoked';
+  not_before: string;
+  not_after: string | null;
+  created_at: string;
+  rotated_at: string | null;
+  revoked_at: string | null;
 }
 
 export interface AiModel {
@@ -504,6 +643,15 @@ export interface PlatformLegacyUser {
   updated_at: string;
 }
 
+export interface PlatformUserIdentityMap {
+  legacy_user_id: string;
+  user_uuid: string;
+  email: string;
+  migration_status: 'pending' | 'linked' | 'conflict' | 'disabled';
+  linked_at: string;
+  updated_at: string;
+}
+
 export const TABLE_NAMES = {
   USER_PROFILES: 'user_profiles',
   SUBSCRIPTIONS: 'subscriptions',
@@ -514,6 +662,11 @@ export const TABLE_NAMES = {
   VERIFICATION_CODES_V2: 'verification_codes_v2',
   CAPTCHA_CHALLENGES: 'captcha_challenges',
   AUTH_RATE_LIMIT_EVENTS: 'auth_rate_limit_events',
+  AC_OAUTH_CLIENTS: 'ac_oauth_clients',
+  AC_AUTHORIZATION_CODES: 'ac_authorization_codes',
+  AC_USER_SESSIONS: 'ac_user_sessions',
+  AC_LEGACY_ACCOUNT_LINKS: 'ac_legacy_account_links',
+  AC_JWK_KEYS: 'ac_jwk_keys',
   AI_MODELS: 'ai_models',
   AI_MODEL_FAMILIES: 'ai_model_families',
   AI_MODEL_SKUS: 'ai_model_skus',
@@ -539,8 +692,9 @@ export const TABLE_NAMES = {
   SS_KB_DOCUMENT_CHUNKS: 'ss_kb_document_chunks',
   SS_KB_CHUNK_EMBEDDINGS: 'ss_kb_chunk_embeddings',
   SS_KB_SUMMARY_EMBEDDINGS: 'ss_kb_summary_embeddings',
-  PT_LEGACY_USERS: 'users',
-  PT_LEGACY_SESSIONS: 'sessions',
-  PT_LEGACY_CONVERSATIONS: 'conversations',
-  PT_LEGACY_MESSAGES: 'messages',
+  PT_LEGACY_USERS: 'pt_users_legacy',
+  PT_USER_IDENTITY_MAP: 'pt_user_identity_map',
+  PT_LEGACY_SESSIONS: 'pt_sessions',
+  PT_LEGACY_CONVERSATIONS: 'pt_conversations',
+  PT_LEGACY_MESSAGES: 'pt_messages',
 } as const;
