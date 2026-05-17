@@ -15,6 +15,7 @@ import AIRouter from './components/AIRouter';
 import Architecture from './components/Architecture';
 import SystemStatus from './components/SystemStatus';
 import Pricing from './components/Pricing';
+import { ACCOUNT_LOGIN_URL } from './lib/account-sso';
 
 /* ===== Fonts ===== */
 function useFonts() {
@@ -57,7 +58,7 @@ function ScrollToTop() {
 function PageHome() {
   return (
     <>
-      <Hero onStart={() => window.open('https://studyflow.1037solo.com', '_blank')} onGuide={() => window.open('https://github.com/AIMFllys/StudySolo', '_blank')} />
+      <Hero onStart={() => window.open(ACCOUNT_LOGIN_URL, '_blank')} onGuide={() => window.open('https://github.com/AIMFllys/StudySolo', '_blank')} />
       <WorkflowDemo />
     </>
   );

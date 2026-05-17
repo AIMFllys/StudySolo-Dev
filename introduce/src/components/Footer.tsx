@@ -1,7 +1,9 @@
+import { ACCOUNT_LOGIN_URL } from '../lib/account-sso';
+
 export default function Footer() {
   const links = {
     Product: [
-      { label: '工作流操作台', href: 'https://studyflow.1037solo.com' },
+      { label: '工作流操作台', href: ACCOUNT_LOGIN_URL },
       { label: '平台官方文档', href: 'https://docs.1037solo.com' },
       { label: 'DAG 执行原理', href: '#workflow-demo' },
       { label: '定价方案', href: '#pricing' },

@@ -8,7 +8,6 @@ function useParallax() {
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced || window.innerWidth < 900) {
-      setPos({ x: 0, y: 0 });
       return;
     }
 
@@ -49,7 +48,7 @@ function Counter({ to, suffix = '', duration = 2000 }: { to: number; suffix?: st
       if (progress < 1) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
-  }, [inView]);
+  }, [inView, duration, to]);
 
   return <span ref={ref}>{count}{suffix}</span>;
 }

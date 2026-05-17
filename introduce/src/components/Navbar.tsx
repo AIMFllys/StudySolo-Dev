@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ACCOUNT_LOGIN_URL } from '../lib/account-sso';
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -127,7 +128,7 @@ export default function Navbar() {
             LIVE
           </span>
           <a
-            href="https://studyflow.1037solo.com"
+            href={ACCOUNT_LOGIN_URL}
             target="_blank"
             rel="noreferrer"
             className="btn-primary"

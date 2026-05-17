@@ -1,4 +1,5 @@
 import { useInView } from '../hooks/useInView';
+import { ACCOUNT_LOGIN_URL, ACCOUNT_REGISTER_URL } from '../lib/account-sso';
 
 const PLANS = [
   {
@@ -222,7 +223,8 @@ export default function Pricing() {
               </div>
 
               {/* CTA */}
-              <button
+              <a
+                href={plan.id === 'free' ? ACCOUNT_REGISTER_URL : ACCOUNT_LOGIN_URL}
                 style={{ 
                   width: '100%', 
                   justifyContent: 'center', 
@@ -256,7 +258,7 @@ export default function Pricing() {
                 }}
               >
                 {plan.cta}
-              </button>
+              </a>
             </div>
           ))}
         </div>

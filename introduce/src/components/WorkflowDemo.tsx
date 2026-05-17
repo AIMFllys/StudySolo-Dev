@@ -112,7 +112,12 @@ function QuizSlip(){
 function ResultSlip({node,running,done}:{node:N;running:boolean;done:boolean}){
   const [exp,setExp]=useState(false);
   const th_=T[node.t];
-  useEffect(()=>{if(done&&node.t==='quiz_gen')setExp(true);},[done,node.t]);
+  useEffect(()=>{
+    if(done&&node.t==='quiz_gen'){
+      const frame=window.requestAnimationFrame(()=>setExp(true));
+      return()=>window.cancelAnimationFrame(frame);
+    }
+  },[done,node.t]);
   if(!running&&!done)return null;
   return(
     <div onMouseDown={e=>e.stopPropagation()} style={{marginTop:6,width:'100%',background:'rgba(255,253,247,0.95)',border:'1px dashed #e7e5e4',borderRadius:6,overflow:'hidden',boxShadow:'0 2px 8px rgba(0,0,0,0.05)'}}>
