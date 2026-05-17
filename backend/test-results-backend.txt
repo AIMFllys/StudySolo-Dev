@@ -722,9 +722,9 @@ E    +  where True = isinstance('', str)
 ______ test_node_manifest_route_keeps_known_display_name_mappings_stable ______
 D:\project\Study_1037Solo\StudySolo-Dev\backend\tests\test_node_manifest_contract_property.py:125: in test_node_manifest_route_keeps_known_display_name_mappings_stable
     ???
-E   AssertionError: assert '' == '×Ü½á¹éÄÉ'
+E   AssertionError: assert '' == 'æ€»ç»“å½’çº³'
 E     
-E     - ×Ü½á¹éÄÉ
+E     - æ€»ç»“å½’çº³
 ============================== warnings summary ===============================
 app\api\admin_diagnostics.py:46
   D:\project\1037Solo\StudySolo-Dev\backend\app\api\admin_diagnostics.py:46: UserWarning: Field name "json" in "DiagnosticsReport" shadows an attribute in parent "BaseModel"
