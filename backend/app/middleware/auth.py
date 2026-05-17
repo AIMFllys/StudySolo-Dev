@@ -10,16 +10,23 @@ passes the response through without buffering.
 
 import logging
 import re
+import time
 from types import SimpleNamespace
 
+import httpx
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from jose import JWTError, jwt
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.services.api_token_service import TOKEN_PREFIX, verify_bearer
 
 logger = logging.getLogger(__name__)
+
+_JWKS_CACHE: dict[str, object] = {"keys": [], "expires_at": 0.0}
+_JWKS_CACHE_SECONDS = 300
 
 # Routes that do NOT require authentication
 UNPROTECTED_PATHS = {
@@ -115,7 +122,7 @@ class JWTAuthMiddleware:
             await response(scope, receive, send)
             return
 
-        # Resolve the token against Supabase JWT or PAT (sk_studysolo_*)
+        # Resolve the token against Account JWT, PAT (sk_studysolo_*), or Supabase JWT.
         try:
             db = await get_db()
             resolved = await _resolve_user(db, token)
@@ -148,7 +155,7 @@ class JWTAuthMiddleware:
 def _extract_token(request: Request) -> str | None:
     """Return the token from Bearer header or access_token cookie.
 
-    Accepts either a Supabase JWT or a Personal Access Token (``sk_studysolo_``).
+    Accepts Account JWT, Supabase JWT, or Personal Access Token (``sk_studysolo_``).
     """
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
@@ -159,9 +166,9 @@ def _extract_token(request: Request) -> str | None:
 async def _resolve_user(db, token: str):
     """Resolve a token to a user-like object with ``.id``, ``.email``, ``.user_metadata``.
 
-    - Tokens starting with ``sk_studysolo_`` are treated as PATs and looked up
-      in ``ss_api_tokens``.
-    - Everything else falls through to Supabase ``auth.get_user``.
+    - Tokens starting with ``sk_studysolo_`` are treated as PATs.
+    - RS256 tokens from account.1037solo.com are verified through JWKS.
+    - Everything else falls through to Supabase ``auth.get_user`` during migration.
 
     Returns ``None`` on any failure so the caller can emit 401.
     """
@@ -181,7 +188,90 @@ async def _resolve_user(db, token: str):
             auth_source="pat",
         )
 
+    account_user = await _resolve_account_jwt(token)
+    if account_user is not None:
+        return account_user
+
     result = await db.auth.get_user(token)
     if not result or not result.user:
         return None
     return result.user
+
+
+async def _resolve_account_jwt(token: str):
+    settings = get_settings()
+    try:
+        header = jwt.get_unverified_header(token)
+    except JWTError:
+        return None
+
+    if header.get("alg") != "RS256":
+        return None
+
+    kid = header.get("kid")
+    if not kid:
+        return None
+
+    key = await _get_account_jwk(kid)
+    if key is None:
+        return None
+
+    try:
+        payload = jwt.decode(
+            token,
+            key,
+            algorithms=["RS256"],
+            issuer=settings.account_issuer,
+            audience=settings.account_audience,
+            options={"verify_at_hash": False},
+        )
+    except JWTError as exc:
+        logger.debug("Account JWT verification failed: %s", exc)
+        return None
+
+    subject = payload.get("sub")
+    if not subject:
+        return None
+
+    return SimpleNamespace(
+        id=subject,
+        email=payload.get("email") or "",
+        user_metadata={"role": payload.get("role") or "user"},
+        tier=payload.get("tier") or "free",
+        auth_source="account",
+        sid=payload.get("sid"),
+        jti=payload.get("jti"),
+    )
+
+
+async def _get_account_jwk(kid: str) -> dict | None:
+    keys = await _get_account_jwks()
+    for key in keys:
+        if key.get("kid") == kid:
+            return key
+    return None
+
+
+async def _get_account_jwks() -> list[dict]:
+    now = time.time()
+    cached_keys = _JWKS_CACHE.get("keys")
+    if isinstance(cached_keys, list) and now < float(_JWKS_CACHE.get("expires_at") or 0):
+        return cached_keys
+
+    settings = get_settings()
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(settings.account_jwks_url)
+            response.raise_for_status()
+            payload = response.json()
+    except Exception as exc:
+        logger.warning("Failed to fetch Account JWKS: %s", exc)
+        return cached_keys if isinstance(cached_keys, list) else []
+
+    keys = payload.get("keys") if isinstance(payload, dict) else None
+    if not isinstance(keys, list):
+        return cached_keys if isinstance(cached_keys, list) else []
+
+    _JWKS_CACHE["keys"] = keys
+    _JWKS_CACHE["expires_at"] = now + _JWKS_CACHE_SECONDS
+    return keys

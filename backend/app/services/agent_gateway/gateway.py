@@ -8,7 +8,11 @@ import os
 import time
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 
+from jose import jwt
+
+from app.core.config import get_settings
 from .caller import AgentCaller
 from .health import HealthChecker
 from .models import AgentCallResult, AgentMeta, AgentModelsResult
@@ -221,7 +225,11 @@ class AgentGateway:
         if user_id:
             headers["X-User-Id"] = user_id
 
-        # Resolve Agent API key from environment
+        s2s_token = self._build_s2s_token(agent, request_id, user_id)
+        if s2s_token:
+            headers["Authorization"] = f"Bearer {s2s_token}"
+            return headers
+
         if agent.api_key_env:
             api_key = os.environ.get(agent.api_key_env, "")
             if api_key:
@@ -234,6 +242,57 @@ class AgentGateway:
                 )
 
         return headers
+
+    def _build_s2s_token(
+        self,
+        agent: AgentMeta,
+        request_id: str,
+        user_id: str | None,
+    ) -> str | None:
+        settings = get_settings()
+        private_key = self._load_s2s_private_key(
+            settings.account_s2s_private_key,
+            settings.account_s2s_private_key_file,
+        )
+        if not private_key or not settings.account_s2s_kid:
+            return None
+
+        now = int(time.time())
+        audience = f"studysolo-agent-{agent.name}"
+        payload = {
+            "iss": settings.account_issuer,
+            "aud": audience,
+            "sub": "service:studysolo-backend",
+            "sid": f"s2s:{request_id}",
+            "jti": uuid.uuid4().hex,
+            "iat": now,
+            "exp": now + 300,
+            "service": "studysolo-backend",
+            "target_service": audience,
+            "user_id": user_id,
+            "scope": f"agent:{agent.name}:invoke",
+        }
+        try:
+            return jwt.encode(
+                payload,
+                private_key,
+                algorithm="RS256",
+                headers={"kid": settings.account_s2s_kid},
+            )
+        except Exception as exc:
+            logger.warning("Failed to build S2S JWT for agent '%s': %s", agent.name, exc)
+            return None
+
+    @staticmethod
+    def _load_s2s_private_key(raw_key: str, key_file: str) -> str:
+        if raw_key.strip():
+            return raw_key.replace("\\n", "\n")
+        if key_file.strip():
+            try:
+                return Path(key_file).read_text(encoding="utf-8")
+            except OSError as exc:
+                logger.warning("Failed to read ACCOUNT_S2S_PRIVATE_KEY_FILE: %s", exc)
+        return ""
 
     def _audit_log(
         self,

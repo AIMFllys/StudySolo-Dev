@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     jwt_secret: str
     captcha_secret: str = ""
     cors_origin: str = "http://localhost:2037"
+    account_issuer: str = "https://account.1037solo.com"
+    account_jwks_url: str = "https://account.1037solo.com/api/oauth/jwks"
+    account_audience: str = "studysolo-backend"
+    account_s2s_private_key: str = ""
+    account_s2s_private_key_file: str = ""
+    account_s2s_kid: str = ""
 
     # Server
     port: int = 2038

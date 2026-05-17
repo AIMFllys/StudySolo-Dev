@@ -3,6 +3,8 @@ uvicorn==0.34.3
 pydantic==2.12.5
 pydantic-settings==2.7.0
 httpx==0.28.1
+python-jose==3.3.0
+cryptography==46.0.5
 requests==2.32.3
 openai>=2.26.0,<3
 openai-agents==0.13.3

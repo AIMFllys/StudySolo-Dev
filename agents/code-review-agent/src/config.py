@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     version: str = "0.1.0"
     model_id: str = "code-review-v1"
     api_key: str = "code-review-secret"
+    account_issuer: str = "https://account.1037solo.com"
+    account_jwks_url: str = "https://account.1037solo.com/api/oauth/jwks"
+    account_audience: str = ""
+    static_key_fallback_enabled: bool = True
     host: str = "127.0.0.1"
     port: int = 8001
     review_backend: Literal["heuristic", "upstream_reserved", "upstream_openai_compatible"] = "heuristic"

@@ -1,41 +1,39 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { sendVerificationCode, resetPasswordWithCode } from '@/services/auth.service';
-import { useVerificationCountdown } from '@/hooks/use-verification-countdown';
+import { ArrowRightLeft } from 'lucide-react';
 import { AuthShell, SliderCaptcha } from '@/features/auth/components';
 import {
-  ForgotPasswordStepEmail,
-  ForgotPasswordStepNewPassword,
-  ForgotPasswordStepSuccess,
-} from './ForgotPasswordSteps';
+  buildAccountAuthUrl,
+  ENABLE_LOCAL_AUTH_FALLBACK,
+  redirectToAccountAuth,
+} from '@/features/auth/account-sso';
+import { resetPasswordWithCode, sendVerificationCode } from '@/services/auth.service';
+import { useVerificationCountdown } from '@/hooks/use-verification-countdown';
 
-/**
- * Forgot Password flow:
- *   Step 1  → Email + Code (captcha appears as modal on "获取验证码")
- *   Step 2  → New password + confirm (appears after code is entered)
- *   Step 3  → Success
- */
 export function ForgotPasswordFlow() {
   const countdown = useVerificationCountdown(60);
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [email, setEmail] = useState('');
-  const [captchaToken, setCaptchaToken] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
+  const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-
+  const [captchaToken, setCaptchaToken] = useState('');
   const [showCaptcha, setShowCaptcha] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState('');
 
-  const handleCaptchaVerified = useCallback(async (token: string) => {
-    setCaptchaToken(token);
-    setShowCaptcha(false);
+  useEffect(() => {
+    if (!ENABLE_LOCAL_AUTH_FALLBACK) {
+      redirectToAccountAuth('forgot-password', '/workspace');
+    }
+  }, []);
+
+  const requestCode = useCallback(async (token: string) => {
     setError('');
     setSendingCode(true);
     try {
@@ -43,97 +41,148 @@ export function ForgotPasswordFlow() {
       setCodeSent(true);
       countdown.start();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '发送邮件失败，该邮箱可能未注册或网络异常');
+      setError(err instanceof Error ? err.message : '验证码发送失败，请稍后重试');
     } finally {
       setSendingCode(false);
     }
-  }, [email, countdown]);
+  }, [countdown, email]);
+
+  async function handleCaptchaVerified(token: string) {
+    setCaptchaToken(token);
+    setShowCaptcha(false);
+    await requestCode(token);
+  }
 
   function handleRequestCode() {
-    if (!email) { setError('请输入你要找回的邮箱地址'); return; }
-    if (captchaToken) {
-      void (async () => {
-        setError('');
-        setSendingCode(true);
-        try {
-          await sendVerificationCode(email, captchaToken, 'reset_password');
-          setCodeSent(true);
-          countdown.start();
-        } catch (err) {
-          setError(err instanceof Error ? err.message : '发送邮件失败，请稍后重试');
-        } finally {
-          setSendingCode(false);
-        }
-      })();
+    if (!email) {
+      setError('请输入邮箱');
       return;
     }
-    setError('');
+    if (captchaToken) {
+      void requestCode(captchaToken);
+      return;
+    }
     setShowCaptcha(true);
   }
 
-  function handleProceedToStep2() {
-    if (!verificationCode || verificationCode.length < 6) {
-      setError('请输入完整的 6 位数字验证码');
-      return;
-    }
-    setError('');
-    setStep(2);
-  }
-
-  async function handleResetPassword(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError('');
-    if (password.length < 8) { setError('密码不能少于 8 个字符'); return; }
-    if (password !== confirmPassword) { setError('两次输入的密码不一致'); return; }
+
+    if (!code || code.length < 6) {
+      setError('请输入 6 位验证码');
+      return;
+    }
+    if (password.length < 8) {
+      setError('密码至少需要 8 个字符');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('两次输入的密码不一致');
+      return;
+    }
+
     setLoading(true);
     try {
-      await resetPasswordWithCode(email, verificationCode, password);
-      setStep(3);
+      await resetPasswordWithCode(email, code, password);
+      setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '密码重置失败，验证码可能已过期或不正确');
+      setError(err instanceof Error ? err.message : '密码重置失败，请检查验证码');
     } finally {
       setLoading(false);
     }
   }
 
+  if (!ENABLE_LOCAL_AUTH_FALLBACK) {
+    return (
+      <AuthShell
+        title="统一账号找回密码"
+        description="StudySolo 密码找回入口已迁移到 1037Solo Account Center。"
+        footer={<Link href="/login" className="font-medium text-blue-600 hover:underline dark:text-blue-400">返回登录</Link>}
+        showSocial={false}
+      >
+        <a
+          href={buildAccountAuthUrl('forgot-password', '/workspace')}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700"
+        >
+          <ArrowRightLeft className="h-4 w-4" />
+          前往 1037Solo Account 找回密码
+        </a>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
-      title="找回密码"
-      description="跟随步骤找回你在 StudySolo 的账号"
-      footer={
-        <Link href="/login" className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:underline underline-offset-4 transition-colors">
-          {step === 3 ? '返回继续登录' : '想起密码了？返回登录'}
-        </Link>
-      }
+      title="本地开发找回密码"
+      description="仅用于 local auth fallback；生产密码找回统一由 account.1037solo.com 处理。"
+      footer={<Link href="/login" className="font-medium text-blue-600 hover:underline dark:text-blue-400">返回登录</Link>}
       showSocial={false}
     >
-      {showCaptcha && (
+      {showCaptcha ? (
         <SliderCaptcha modal onVerified={handleCaptchaVerified} onClose={() => setShowCaptcha(false)} />
+      ) : null}
+
+      {done ? (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
+          密码已重置，请返回登录。
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex gap-2">
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="邮箱"
+              required
+              className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
+            />
+            <button
+              type="button"
+              onClick={handleRequestCode}
+              disabled={sendingCode || countdown.isActive}
+              className="h-11 shrink-0 rounded-lg bg-slate-900 px-3 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-slate-900"
+            >
+              {countdown.isActive ? `${countdown.secondsLeft}s` : codeSent ? '重发' : '验证码'}
+            </button>
+          </div>
+          <input
+            value={code}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            placeholder="6 位验证码"
+            inputMode="numeric"
+            required
+            className="h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
+          />
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="新密码，至少 8 位"
+            minLength={8}
+            required
+            className="h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
+          />
+          <input
+            type="password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            placeholder="再次输入新密码"
+            minLength={8}
+            required
+            className="h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
+          />
+          {error ? <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-500">{error}</p> : null}
+          <button
+            type="submit"
+            disabled={loading}
+            className="h-11 rounded-lg bg-blue-600 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+          >
+            {loading ? '重置中...' : '本地重置密码'}
+          </button>
+        </form>
       )}
-
-      {step === 1 ? (
-        <ForgotPasswordStepEmail
-          email={email} setEmail={setEmail}
-          verificationCode={verificationCode} setVerificationCode={setVerificationCode}
-          sendingCode={sendingCode} countdown={countdown}
-          codeSent={codeSent} error={error}
-          onRequestCode={handleRequestCode}
-          onProceed={handleProceedToStep2}
-        />
-      ) : null}
-
-      {step === 2 ? (
-        <ForgotPasswordStepNewPassword
-          email={email}
-          password={password} setPassword={setPassword}
-          confirmPassword={confirmPassword} setConfirmPassword={setConfirmPassword}
-          loading={loading} error={error}
-          onBack={() => { setStep(1); setError(''); }}
-          onSubmit={handleResetPassword}
-        />
-      ) : null}
-
-      {step === 3 ? <ForgotPasswordStepSuccess /> : null}
     </AuthShell>
   );
 }

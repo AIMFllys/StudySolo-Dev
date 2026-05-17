@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     version: str = "0.1.0"
     model_id: str = "visual-site-v1"
     api_key: str
+    account_issuer: str = "https://account.1037solo.com"
+    account_jwks_url: str = "https://account.1037solo.com/api/oauth/jwks"
+    account_audience: str = ""
+    static_key_fallback_enabled: bool = True
     host: str = "127.0.0.1"
     port: int = 8005
     cors_allow_origins: str = "*"
