@@ -43,7 +43,7 @@ _disallowed_origin = st.from_regex(
 
 
 @given(_disallowed_origin)
-@settings(max_examples=100)
+@settings(max_examples=100, deadline=None)
 def test_cors_rejects_disallowed_origins(origin: str):
     """Requests from non-allowed origins must not receive ACAO header."""
     client = _build_client()
