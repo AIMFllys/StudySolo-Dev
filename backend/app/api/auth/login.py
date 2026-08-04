@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from supabase import AsyncClient
 
-from app.api.auth._helpers import clear_auth_cookies, set_auth_cookies
+from app.api.auth._helpers import clear_auth_cookies, require_legacy_auth_enabled, set_auth_cookies
 from app.core.deps import get_anon_supabase_client, get_supabase_client
 from app.models.user import SyncSessionRequest, UserInfo, UserLogin
 
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(require_legacy_auth_enabled)])
 async def login(
     body: UserLogin, response: Response,
     anon_db: AsyncClient = Depends(get_anon_supabase_client),
@@ -73,7 +73,7 @@ async def logout(
     return {"message": "已退出登录"}
 
 
-@router.post("/refresh")
+@router.post("/refresh", dependencies=[Depends(require_legacy_auth_enabled)])
 async def refresh(
     response: Response, anon_db: AsyncClient = Depends(get_anon_supabase_client),
     refresh_token: Annotated[str | None, Cookie()] = None,
@@ -92,7 +92,7 @@ async def refresh(
     return {"message": "Token 已刷新", "access_token": session.access_token, "refresh_token": session.refresh_token}
 
 
-@router.post("/sync-session")
+@router.post("/sync-session", dependencies=[Depends(require_legacy_auth_enabled)])
 async def sync_session(
     body: SyncSessionRequest, response: Response,
     anon_db: AsyncClient = Depends(get_anon_supabase_client),

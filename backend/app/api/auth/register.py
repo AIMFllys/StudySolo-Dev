@@ -11,6 +11,7 @@ from app.api.auth._helpers import (
     clear_rate_limit_failures,
     is_rate_limited,
     record_rate_limit_failure,
+    require_legacy_auth_enabled,
     resolve_client_ip,
 )
 from app.api.auth.captcha import consume_captcha_token
@@ -31,7 +32,7 @@ _VERIFY_RATE_LIMIT_WINDOW_SECONDS = 10 * 60
 _VERIFY_RATE_LIMIT_MAX_ATTEMPTS = 8
 
 
-@router.post("/send-code")
+@router.post("/send-code", dependencies=[Depends(require_legacy_auth_enabled)])
 async def send_code(
     body: SendCodeRequest,
     db: AsyncClient = Depends(get_supabase_client),
@@ -72,7 +73,11 @@ async def send_code(
     return {"message": "验证码已发送，请查收邮件"}
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_legacy_auth_enabled)],
+)
 async def register(
     body: UserRegister,
     request: Request,
@@ -190,7 +195,7 @@ async def register(
     }
 
 
-@router.post("/resend-verification")
+@router.post("/resend-verification", dependencies=[Depends(require_legacy_auth_enabled)])
 async def resend_verification(
     body: ForgotPasswordRequest,
     anon_db: AsyncClient = Depends(get_anon_supabase_client),

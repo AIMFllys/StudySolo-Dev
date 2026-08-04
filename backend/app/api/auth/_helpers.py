@@ -3,10 +3,32 @@
 from datetime import datetime, timedelta, timezone
 import os
 
-from fastapi import Request, Response
+from fastapi import HTTPException, Request, Response, status
+
+from app.core.config import get_settings
 
 _AUTH_COOKIE_MAX_AGE = int(os.getenv("AUTH_COOKIE_MAX_AGE", str(60 * 60 * 24 * 30)))
 FRONTEND_URL = os.getenv("CORS_ORIGIN", "http://localhost:2037")
+
+
+def require_legacy_auth_enabled() -> None:
+    """FastAPI dependency guarding the legacy Supabase-direct auth routes.
+
+    Login has moved to account.1037solo.com. This endpoint stays in the
+    codebase (not deleted) but is disabled by default — set
+    ``ENABLE_LEGACY_AUTH=true`` in backend/.env only for temporary
+    rollback or local-only testing.
+    """
+    settings = get_settings()
+    if not settings.enable_legacy_auth:
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail={
+                "error": "ACCOUNT_SSO_REQUIRED",
+                "message": "StudySolo direct login/register has moved to account.1037solo.com",
+                "redirect": f"{settings.account_issuer}/login?client_id=studysolo-web",
+            },
+        )
 
 
 def _is_dev_environment() -> bool:

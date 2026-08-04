@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     account_s2s_private_key_file: str = ""
     account_s2s_kid: str = ""
 
+    # Legacy auth kill switch (migration to account.1037solo.com SSO).
+    # When False (default): direct Supabase email/password login/register/
+    # reset-password routes in app/api/auth/{login,register}.py respond
+    # 410 Gone, and the JWT middleware no longer accepts raw Supabase
+    # access tokens — only Account-issued RS256 JWTs (and PATs) are valid.
+    # Flip to True only for temporary rollback / local-only testing.
+    enable_legacy_auth: bool = False
+
     # Server
     port: int = 2038
     environment: str = "development"

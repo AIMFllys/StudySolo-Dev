@@ -7,7 +7,7 @@ from supabase import AsyncClient
 
 from app.api.auth._helpers import (
     clear_auth_cookies, clear_rate_limit_failures,
-    is_rate_limited, record_rate_limit_failure, resolve_client_ip,
+    is_rate_limited, record_rate_limit_failure, require_legacy_auth_enabled, resolve_client_ip,
 )
 from app.core.deps import get_anon_supabase_client, get_supabase_client
 from app.models.user import ForgotPasswordRequest, ResetPasswordRequest, ResetPasswordWithCodeRequest
@@ -20,7 +20,7 @@ _RESET_CODE_RATE_LIMIT_WINDOW_SECONDS = 10 * 60
 _RESET_CODE_RATE_LIMIT_MAX_ATTEMPTS = 8
 
 
-@router.post("/forgot-password")
+@router.post("/forgot-password", dependencies=[Depends(require_legacy_auth_enabled)])
 async def forgot_password(body: ForgotPasswordRequest, db: AsyncClient = Depends(get_supabase_client)):
     try:
         await send_verification_code_to_email(body.email, "reset_password", db)
@@ -29,7 +29,7 @@ async def forgot_password(body: ForgotPasswordRequest, db: AsyncClient = Depends
     return {"message": "如果该邮箱已注册，你将收到一封包含验证码的邮件"}
 
 
-@router.post("/reset-password")
+@router.post("/reset-password", dependencies=[Depends(require_legacy_auth_enabled)])
 async def reset_password(body: ResetPasswordRequest, response: Response, anon_db: AsyncClient = Depends(get_anon_supabase_client)):
     try:
         session_result = await anon_db.auth.set_session(body.access_token, body.refresh_token)
@@ -46,7 +46,7 @@ async def reset_password(body: ResetPasswordRequest, response: Response, anon_db
     return {"message": "密码重置成功，请使用新密码登录"}
 
 
-@router.post("/reset-password-with-code")
+@router.post("/reset-password-with-code", dependencies=[Depends(require_legacy_auth_enabled)])
 async def reset_password_with_code(body: ResetPasswordWithCodeRequest, request: Request, db: AsyncClient = Depends(get_supabase_client)):
     client_ip = resolve_client_ip(request)
     email_bucket = f"reset-password:{body.email.lower()}"

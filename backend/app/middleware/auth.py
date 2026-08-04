@@ -192,6 +192,13 @@ async def _resolve_user(db, token: str):
     if account_user is not None:
         return account_user
 
+    # Legacy fallback: accept a raw Supabase Auth JWT (issued by the old
+    # direct-login/direct-OAuth flow) as a last resort. Disabled by default
+    # once login has moved to account.1037solo.com — set
+    # ENABLE_LEGACY_AUTH=true in backend/.env to temporarily re-enable.
+    if not get_settings().enable_legacy_auth:
+        return None
+
     result = await db.auth.get_user(token)
     if not result or not result.user:
         return None
@@ -260,7 +267,10 @@ async def _get_account_jwks() -> list[dict]:
 
     settings = get_settings()
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
+        # trust_env=False: the default picks up the OS system proxy (e.g. a
+        # local Clash/V2ray client), which cannot reach localhost and turns
+        # every JWKS fetch into a 502 — silently breaking Account JWT auth.
+        async with httpx.AsyncClient(timeout=5.0, trust_env=False) as client:
             response = await client.get(settings.account_jwks_url)
             response.raise_for_status()
             payload = response.json()

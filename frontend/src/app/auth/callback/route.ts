@@ -18,11 +18,21 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 
 const BACKEND_URL = process.env.BACKEND_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
+const ACCOUNT_URL = process.env.NEXT_PUBLIC_ACCOUNT_URL || 'https://account.1037solo.com'
+// Direct Supabase OAuth/email-verification callback — legacy, pre-Account SSO.
+// The social login buttons that used to drive this route are already hidden
+// (see AuthShell showSocial={false}), but the route itself stays reachable by
+// URL, so gate it the same way as the local auth forms.
+const ENABLE_LOCAL_AUTH_FALLBACK = process.env.NEXT_PUBLIC_ENABLE_LOCAL_AUTH_FALLBACK === 'true'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl
   const code = searchParams.get('code')
   const rawNext = searchParams.get('next')
+
+  if (!ENABLE_LOCAL_AUTH_FALLBACK) {
+    return NextResponse.redirect(new URL('/login', ACCOUNT_URL))
+  }
 
   if (!code) {
     return NextResponse.redirect(
