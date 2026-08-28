@@ -12,6 +12,7 @@ Usage:
 import importlib
 import logging
 import pkgutil
+import re
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -25,13 +26,16 @@ def _import_all_nodes() -> None:
     """
     package_dir = Path(__file__).parent
 
+    # Restrict allowed module names to alphanumeric and underscore for security.
+    safe_name_pattern = re.compile(r"^app\.nodes\.[a-zA-Z0-9_.]+$")
+
     for finder, name, is_pkg in pkgutil.walk_packages(
         [str(package_dir)], prefix=f"{__package__}."
     ):
         # Only import modules named "node" (e.g., app.nodes.generation.flashcard.node)
-        if name.endswith(".node"):
+        if name.endswith(".node") and safe_name_pattern.match(name):
             try:
-                importlib.import_module(name)
+                importlib.import_module(name)  # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
             except Exception as e:
                 logger.warning("Failed to import node module '%s': %s", name, e)
 

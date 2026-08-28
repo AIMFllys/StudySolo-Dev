@@ -199,4 +199,4 @@ async def _touch_last_used(db: AsyncClient, token_id: str) -> None:
             .execute()
         )
     except Exception as exc:  # noqa: BLE001
-        logger.debug("Failed to update last_used_at for token %s: %s", token_id, exc)
+        logger.debug("Failed to update last_used_at for token")
