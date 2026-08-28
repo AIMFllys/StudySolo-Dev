@@ -74,10 +74,7 @@ def clear_auth_cookies(response: Response) -> None:
 
 
 def resolve_client_ip(request: Request) -> str:
-    """Resolve the originating client IP, preferring proxy headers when present."""
-    forwarded_for = request.headers.get("x-forwarded-for", "")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
+    """Resolve the originating client IP."""
     return request.client.host if request.client else "unknown"
 
 

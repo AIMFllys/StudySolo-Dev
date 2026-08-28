@@ -20,13 +20,7 @@ def get_client_info(request: Request) -> tuple[str | None, str | None]:
     Returns:
         (ip_address, user_agent) tuple — either value may be None.
     """
-    # Respect X-Forwarded-For when behind a proxy/load balancer
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        ip_address = forwarded_for.split(",")[0].strip()
-    else:
-        ip_address = request.client.host if request.client else None
-
+    ip_address = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
     return ip_address, user_agent
 
